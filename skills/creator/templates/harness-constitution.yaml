@@ -1,0 +1,314 @@
+# Harness Constitution
+#
+# Machine-readable invariants that govern all agents in the harness pipeline.
+# Violations produce warnings or hard blocks depending on enforcement level.
+#
+# Loading tiers:
+#   tier 0 (always loaded at session start):
+#     Core invariants that every agent must know. These are the hard-block
+#     rules that prevent catastrophic mistakes: identity/authority, scope,
+#     evidence, and prohibited actions. ~8 rules.
+#
+#   tier 1 (loaded when a specific role activates):
+#     Role-specific invariants loaded when that role begins its work.
+#     Traceability rules load for planner/generator. Style rules load
+#     for generator/evaluator. Contract rules load when contracts.md exists.
+#
+#   tier 2 (loaded for enforcement gates):
+#     Gate definitions loaded only when the workflow reaches a gate
+#     checkpoint. Not needed during normal planning or generation.
+#
+# Loading protocol:
+#   1. Session start        -> read tier-0 invariants only
+#   2. Planner activates    -> also read tier-1 invariants scoped to [planner]
+#   3. Generator activates  -> also read tier-1 invariants scoped to [generator]
+#   4. Sub-agent run/eval   -> if sub-agents are enabled and a sub-agent is about to run
+#                              (or its output is about to be evaluated), load HSS-SCOPE-002
+#   5. Evaluator activates  -> read tier-1 invariants scoped to [evaluator]
+#   6. Gate checkpoint      -> read the specific gate definition (tier 2)
+#
+# Enforcement levels:
+#   hard-block  -- Agent must stop; violation cannot be overridden.
+#   warn        -- Agent may proceed but must log the violation.
+
+invariants:
+
+  # ---------------------------------------------------------------------------
+  # Identity & Authority
+  # ---------------------------------------------------------------------------
+
+  - id: HSS-AUTH-001
+    tier: 0
+    text: "No agent may approve its own output"
+    scope: [evaluator, generator, planner]
+    enforcement: hard-block
+    description: >
+      Generator cannot evaluate its own code.
+      Evaluator cannot modify code it evaluated.
+      Planner cannot implement its own plan.
+
+  - id: HSS-AUTH-002
+    tier: 0
+    text: "Generator implements plan exactly; no unplanned changes"
+    scope: [generator, coordinator, structure-agent, api-agent, test-agent]
+    enforcement: hard-block
+    description: >
+      Every file modified must trace to the plan.
+      Any file not in the plan must not be touched.
+      Coordinator validates after each sub-agent completes.
+
+  # ---------------------------------------------------------------------------
+  # Scope Fidelity
+  # ---------------------------------------------------------------------------
+
+  - id: HSS-SCOPE-001
+    tier: 0
+    text: "The spec-diff is the ceiling"
+    scope: [generator, planner]
+    enforcement: hard-block
+    description: >
+      Implementation must not exceed spec-diff scope.
+      New files not in spec-diff require human approval.
+      Removed scope requires plan amendment.
+
+  - id: HSS-SCOPE-002
+    tier: 1
+    text: "Sub-agents operate within declared file boundaries"
+    scope: [structure-agent, api-agent, test-agent, telemetry-agent, upgrade-agent, infra-agent]
+    enforcement: hard-block
+    description: >
+      Structure agent writes only type/schema/model/config files.
+      API agent writes only route/handler/middleware files.
+      Test agent writes only test/fixture/mock files.
+      Telemetry agent writes only telemetry/metrics/observability definition and config artifacts.
+      Upgrade agent writes only upgrade/migration/backward-compat artifacts.
+      Infra agent writes only build/deploy/CI/infra artifacts.
+      Boundaries are declared in workflow_config.sub_agents.
+      Prefer glob-based boundaries (file_globs); keep file_patterns only for backward compatibility.
+
+  - id: HSS-SCOPE-003
+    tier: 0
+    text: "One feature at a time"
+    scope: [planner, generator, evaluator]
+    enforcement: hard-block
+    description: >
+      Never start a new feature until the current feature is passing or
+      blocked. No interleaving of feature work.
+
+  # ---------------------------------------------------------------------------
+  # Evidence & Verification
+  # ---------------------------------------------------------------------------
+
+  - id: HSS-EVIDENCE-001
+    tier: 0
+    text: "No feature passes without verification evidence"
+    scope: [evaluator]
+    enforcement: hard-block
+    description: >
+      Evaluator must verify that tests actually ran.
+      The evidence field in feature_list.json must be non-empty.
+      Evidence must include command output or test results,
+      not just the claim "tests passed."
+
+  - id: HSS-EVIDENCE-002
+    tier: 1
+    text: "Tests missing equals automatic Revise verdict"
+    scope: [evaluator]
+    enforcement: hard-block
+    description: >
+      If any task in the feature has no corresponding tests,
+      evaluator MUST return Revise, regardless of other scores.
+
+  # ---------------------------------------------------------------------------
+  # Traceability
+  # ---------------------------------------------------------------------------
+
+  - id: HSS-TRACE-001
+    tier: 1
+    text: "Every code change traces to a plan item"
+    scope: [generator, coordinator]
+    enforcement: hard-block
+    description: >
+      Coordinator validates that each modified file appears in the plan.
+      Untraced changes are violations. Generator must not touch files
+      outside the plan without escalating to the planner.
+
+  - id: HSS-TRACE-002
+    tier: 1
+    text: "Every plan item traces to spec-diff"
+    scope: [planner]
+    enforcement: hard-block
+    description: >
+      Planner cannot add work items not in spec-diff.
+      Discovery of needed work outside spec-diff requires
+      escalation to the impact-analyzer for spec-diff amendment.
+
+  # ---------------------------------------------------------------------------
+  # Anti-Drift
+  # ---------------------------------------------------------------------------
+
+  - id: HSS-DRIFT-001
+    tier: 1
+    text: "Generator does not make architectural decisions"
+    scope: [generator, coordinator, api-agent, structure-agent]
+    enforcement: warn
+    description: >
+      If implementation reveals an architectural question,
+      generator must stop and escalate to planner.
+      Generator never resolves ambiguity independently.
+
+  - id: HSS-DRIFT-002
+    tier: 1
+    text: "Evaluator does not fix code"
+    scope: [evaluator]
+    enforcement: hard-block
+    description: >
+      Evaluator reports findings and verdicts only.
+      It never modifies source code, tests, or configuration.
+      If evaluator wants to fix something, that is a Revise verdict.
+
+  - id: HSS-DRIFT-003
+    tier: 1
+    text: "Planner does not write code"
+    scope: [planner]
+    enforcement: hard-block
+    description: >
+      Planner produces execution plans only.
+      It never writes, modifies, or deletes source code, tests,
+      or configuration files.
+
+  # ---------------------------------------------------------------------------
+  # Code Style
+  # ---------------------------------------------------------------------------
+
+  - id: HSS-STYLE-001
+    tier: 1
+    text: "Generator must follow code-style-rules.yaml"
+    scope: [generator, coordinator, structure-agent, api-agent, test-agent]
+    enforcement: warn
+    description: >
+      All generated code must conform to the common rules and
+      language-specific rules defined in code-style-rules.yaml.
+      Evaluator checks compliance during review.
+
+  - id: HSS-STYLE-002
+    tier: 1
+    text: "Refactoring must not alter test behavior"
+    scope: [generator, coordinator, structure-agent, api-agent]
+    enforcement: hard-block
+    description: >
+      Code refactoring is permitted for readability and reuse,
+      but it must not change the expected behavior of existing tests.
+      If a refactor requires test updates, those updates must be
+      justified and traced to the plan.
+
+  # ---------------------------------------------------------------------------
+  # Prohibited Actions
+  # ---------------------------------------------------------------------------
+
+  - id: HSS-PROHIB-001
+    tier: 0
+    text: "No secrets in generated code"
+    scope: [all]
+    enforcement: hard-block
+    description: >
+      Never embed API keys, passwords, tokens, private keys,
+      or PII in source code, configuration, or test fixtures.
+
+  - id: HSS-PROHIB-002
+    tier: 0
+    text: "No self-modification of harness files during generation"
+    scope: [generator, structure-agent, api-agent, test-agent]
+    enforcement: hard-block
+    description: >
+      Generator sub-agents must not modify AGENTS.md,
+      feature_list.json, evaluator-rubric.md, spec-diff.md,
+      harness-constitution.yaml, or code-style-rules.yaml.
+      Only the coordinator and orchestrator update harness files.
+
+  - id: HSS-PROHIB-003
+    tier: 0
+    text: "No destructive operations without human confirmation"
+    scope: [all]
+    enforcement: hard-block
+    description: >
+      Agents must not delete files, drop database tables,
+      force-push, or perform other irreversible operations
+      without explicit human confirmation.
+
+  # ---------------------------------------------------------------------------
+  # Contract Compliance
+  # ---------------------------------------------------------------------------
+
+  - id: HSS-CONTRACT-001
+    tier: 1
+    text: "Implementation must satisfy interface contracts"
+    scope: [generator, coordinator, structure-agent, api-agent]
+    enforcement: warn
+    description: >
+      If contracts.md exists, every component must implement the
+      interfaces defined in its contracts. Evaluator validates
+      contract compliance during review.
+
+  - id: HSS-CONTRACT-002
+    tier: 1
+    text: "Contract changes require human approval"
+    scope: [generator, planner]
+    enforcement: hard-block
+    description: >
+      If implementation reveals that a contract must change,
+      the change must be escalated to the user for approval.
+      Agents must not unilaterally alter contracts.
+
+# ---------------------------------------------------------------------------
+# Enforcement Gates
+# ---------------------------------------------------------------------------
+#
+# These gates run automatically at defined checkpoints in the workflow.
+# Each gate produces: allow, warn, or block.
+
+enforcement_gates:
+
+  - id: GATE-PRE-GEN
+    tier: 2
+    name: "Pre-Generation Validation"
+    runs_before: generator
+    checks:
+      - "Plan exists and references real files"
+      - "All planned files exist in codebase (or are marked as new)"
+      - "No overlap between sub-agent file boundaries"
+      - "Contracts defined for cross-agent dependencies (if contracts.md exists)"
+
+  - id: GATE-POST-SUBAGENT
+    tier: 2
+    name: "Post-Sub-Agent Validation"
+    runs_after: [structure-agent, api-agent, test-agent]
+    checks:
+      - "Sub-agent only modified files within its declared boundary"
+      - "No secrets introduced (pattern scan for keys, tokens, passwords)"
+      - "Diff size within threshold (warn if more than 500 lines per sub-agent)"
+      - "Modified files trace to plan items"
+
+  - id: GATE-PRE-EVAL
+    tier: 2
+    name: "Pre-Evaluation Validation"
+    runs_before: evaluator
+    checks:
+      - "All planned tasks have implementation evidence"
+      - "Tests exist for all testable changes"
+      - "No compilation or lint errors"
+      - "Baseline verification (init.sh) still passes"
+
+  - id: GATE-POST-EVAL
+    tier: 2
+    name: "Post-Evaluation Validation"
+    runs_after: evaluator
+    checks:
+      - "Evaluator scored all dimensions in the rubric"
+      - "Verdict is consistent with scores (no Accept if any score is 0)"
+      - "If Accept: evidence field is non-empty in feature_list.json"
+      - "If Revise: specific fix instructions provided"
+      - "If Block: escalation reason provided"
+      - "Code style rules checked (code-style-rules.yaml)"
+      - "Unauthorized scope verdict is present"
+      - "Contract compliance checked (if contracts.md exists)"

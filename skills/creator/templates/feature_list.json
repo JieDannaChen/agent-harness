@@ -1,0 +1,153 @@
+{
+  "project": "replace-with-project-name",
+  "last_updated": "YYYY-MM-DD",
+  "rules": {
+    "single_active_feature": true,
+    "passing_requires_evidence": true,
+    "do_not_skip_verification": true
+  },
+  "status_legend": {
+    "not_started": "Work has not begun.",
+    "in_progress": "The feature is the current active task.",
+    "blocked": "Work cannot continue until a documented blocker is resolved.",
+    "passing": "Required verification has passed and evidence is recorded."
+  },
+  "pipeline_progress": {
+    "total_features": 1,
+    "not_started": 1,
+    "in_progress": 0,
+    "passing": 0,
+    "blocked": 0,
+    "overall_percentage": 0,
+    "current_batch": 1,
+    "total_batches": 1,
+    "blockers": []
+  },
+  "workflow_config": {
+    "gate_level": 1,
+    "max_revise_cycles": 3,
+    "pause_on_first_feature": true,
+    "sub_agents": {
+      "enabled": false,
+      "agents": {
+        "structure-agent": {
+          "file_globs": [
+            "**/types/**",
+            "**/schemas/**",
+            "**/models/**",
+            "**/config/**",
+            "**/configs/**",
+            "**/migrations/**",
+            "**/*.d.ts",
+            "**/*.{types,models,schemas}.ts",
+            "**/*.{types,models,schemas}.tsx",
+            "**/*.{types,models,schemas}.py"
+          ],
+          "file_patterns": ["types", "schemas", "models", "config", "migrations"],
+          "description": "Types, schemas, data models, configuration, and migrations"
+        },
+        "api-agent": {
+          "file_globs": [
+            "**/routes/**",
+            "**/handlers/**",
+            "**/middleware/**",
+            "**/controllers/**",
+            "**/endpoints/**"
+          ],
+          "file_patterns": ["routes", "handlers", "middleware", "controllers", "endpoints"],
+          "description": "Route handlers, middleware, request/response validation"
+        },
+        "test-agent": {
+          "file_globs": [
+            "**/tests/**",
+            "**/__tests__/**",
+            "**/test/**",
+            "**/spec/**",
+            "**/fixtures/**",
+            "**/mocks/**",
+            "**/*.test.*",
+            "**/*.spec.*"
+          ],
+          "file_patterns": ["tests", "test", "spec", "fixtures", "mocks", "__tests__"],
+          "description": "Unit tests, integration tests, e2e tests, fixtures, mocks"
+        },
+        "telemetry-agent": {
+          "file_globs": [
+            "**/telemetry/**",
+            "**/metrics/**",
+            "**/observability/**",
+            "**/dashboards/**",
+            "**/alerts/**",
+            "**/grafana/**",
+            "**/prometheus/**"
+          ],
+          "description": "Telemetry/metrics/observability definitions and configs (dashboards, alerts, metric schemas)"
+        },
+        "upgrade-agent": {
+          "file_globs": [
+            "**/migrations/**",
+            "**/upgrade/**",
+            "**/upgrades/**",
+            "**/compat/**",
+            "**/versioning/**",
+            "**/*migrate*",
+            "**/*upgrade*",
+            "**/*compat*",
+            "CHANGELOG*"
+          ],
+          "description": "Upgrade/backward-compat/migration work (schema evolution, upgrade hooks, upgrade tests/assets)"
+        },
+        "infra-agent": {
+          "file_globs": [
+            ".github/workflows/**",
+            ".github/actions/**",
+            ".circleci/**",
+            "**/ci/**",
+            "**/pipelines/**",
+            "**/infra/**",
+            "**/deploy/**",
+            "**/helm/**",
+            "**/k8s/**",
+            "**/manifests/**",
+            "Dockerfile*",
+            "**/docker/**"
+          ],
+          "description": "Build/deploy/CI/infra/config plumbing (pipelines, manifests, packaging, deployment templates)"
+        }
+      }
+    }
+  },
+  "features": [
+    {
+      "id": "example-001",
+      "priority": 1,
+      "area": "core",
+      "title": "Replace with first feature title",
+      "user_visible_behavior": "Describe what the user sees when this feature works.",
+      "status": "not_started",
+      "progress": {
+        "phase": "not_started",
+        "sub_phase": "",
+        "tasks_total": 0,
+        "tasks_completed": 0,
+        "tasks_in_progress": 0,
+        "tasks_blocked": 0,
+        "percentage": 0,
+        "started_at": "",
+        "last_updated": "",
+        "current_action": "",
+        "revise_cycles_used": 0
+      },
+      "wave": 0,
+      "assigned_agent": "",
+      "contract_refs": [],
+      "verification": [
+        "Step 1: how to verify this feature works.",
+        "Step 2: what to check.",
+        "Step 3: expected outcome."
+      ],
+      "evidence": [],
+      "notes": ""
+    }
+  ]
+}

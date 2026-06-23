@@ -1,0 +1,473 @@
+# Code Style Rules
+#
+# Tiered rule set for the harness pipeline. Rules are loaded lazily to
+# minimize context window usage. Only tier-0 rules are loaded at session
+# start. Higher tiers are loaded on-demand when the planner or generator
+# touches files that match the tier's trigger.
+#
+# Tier 0 (always loaded):
+#   Critical common rules that are evaluator hard-checks. These are the
+#   minimum set every agent must know at all times. ~5 rules.
+#
+# Tier 1 (loaded when planner produces a plan):
+#   Remaining common rules (preferred enforcement). Loaded once the plan
+#   identifies which quality dimensions matter for the current feature.
+#
+# Tier 2 (loaded on-demand by file pattern):
+#   Language-specific and component-specific rules. Loaded when the plan
+#   or generator touches files matching the trigger pattern.
+#
+# Loading protocol:
+#   1. Session start    -> read tier-0 rules only (search for "tier: 0")
+#   2. Plan produced    -> also read tier-1 rules (search for "tier: 1")
+#   3. File X touched   -> check if X matches a tier-2 trigger; if so, load
+#                          that language or component section
+#   4. Evaluator review -> load tier-0 + tier-1 + tier-2 sections relevant
+#                          to files that were actually modified
+#
+# Enforcement:
+#   required  -- violation triggers Revise verdict
+#   preferred -- violation triggers a warning in the evaluator report
+
+# ---------------------------------------------------------------------------
+# Common Rules (all languages)
+# ---------------------------------------------------------------------------
+
+common:
+
+  readability:
+    - id: STYLE-READ-001
+      tier: 0
+      text: "Keep methods short and focused"
+      enforcement: required
+      description: >
+        Each method or function should do one thing. If a method exceeds
+        roughly 30-40 lines, consider extracting helper methods. Aim for
+        methods that can be understood without scrolling.
+
+    - id: STYLE-READ-002
+      tier: 1
+      text: "Use descriptive names for functions, variables, and parameters"
+      enforcement: required
+      description: >
+        Names should reveal intent. Avoid single-letter variables except
+        for loop counters (i, j) and well-known conventions (e, err, ctx).
+        Boolean variables and methods should read as predicates
+        (is_valid, has_permission, can_retry).
+
+    - id: STYLE-READ-003
+      tier: 1
+      text: "Avoid deep nesting"
+      enforcement: preferred
+      description: >
+        Limit nesting to 3 levels. Use early returns, guard clauses,
+        or extracted methods to flatten deeply nested logic.
+
+    - id: STYLE-READ-004
+      tier: 1
+      text: "Keep files focused on a single responsibility"
+      enforcement: preferred
+      description: >
+        Each file should own one concept (one class, one module, one
+        set of closely related functions). Split large files when they
+        grow beyond a single responsibility.
+
+  reusability:
+    - id: STYLE-REUSE-001
+      tier: 0
+      text: "Extract repeated logic into reusable utilities"
+      enforcement: required
+      description: >
+        If the same logic appears in two or more places, extract it into
+        a shared function or module. Follow the DRY principle but do not
+        over-abstract -- wait for the second occurrence before extracting.
+
+    - id: STYLE-REUSE-002
+      tier: 1
+      text: "Prefer composition over inheritance"
+      enforcement: preferred
+      description: >
+        When building reusable components, prefer composing small focused
+        pieces over deep inheritance hierarchies. Inheritance is acceptable
+        for genuine is-a relationships.
+
+  imports:
+    - id: STYLE-IMPORT-001
+      tier: 0
+      text: "All imports must be at the top of the file"
+      enforcement: required
+      description: >
+        Place all import/require/include statements at the top of the file,
+        before any function definitions, class declarations, or executable
+        code. Never import a package in the middle of a function or method
+        body. Lazy imports are acceptable ONLY for optional dependencies
+        that may not be installed, and must be documented with a comment
+        explaining why.
+
+    - id: STYLE-IMPORT-002
+      tier: 1
+      text: "Group and order imports consistently"
+      enforcement: preferred
+      description: >
+        Group imports in this order, separated by a blank line:
+        1. Standard library / built-in modules
+        2. Third-party packages
+        3. Local / project imports
+        Within each group, sort alphabetically.
+
+    - id: STYLE-IMPORT-003
+      tier: 0
+      text: "Import only what you use"
+      enforcement: required
+      description: >
+        Do not leave unused imports in the code. Remove any import that
+        is not referenced. Avoid wildcard imports (import *) except where
+        the framework convention requires it.
+
+  refactoring:
+    - id: STYLE-REFACTOR-001
+      tier: 0
+      text: "Refactoring must not change existing test expectations"
+      enforcement: required
+      description: >
+        When refactoring code for readability or reusability, all existing
+        tests must continue to pass without modification. If a refactor
+        necessarily changes behavior, the test changes must be justified
+        in the plan and traced to a spec-diff item. Refactoring is for
+        improving code quality, not for changing functionality.
+
+    - id: STYLE-REFACTOR-002
+      tier: 1
+      text: "Refactoring must be a separate, identifiable step"
+      enforcement: preferred
+      description: >
+        When refactoring during a feature implementation, keep refactoring
+        changes in a separate commit or clearly marked section. Do not
+        mix refactoring with new feature code in the same diff hunk.
+
+  error_handling:
+    - id: STYLE-ERR-001
+      tier: 0
+      text: "Handle errors at the appropriate boundary"
+      enforcement: required
+      description: >
+        Do not swallow errors silently. Do not add try/catch to every
+        single line. Handle errors at natural boundaries (API handlers,
+        service entry points, I/O operations). Let errors propagate
+        through pure logic layers.
+
+    - id: STYLE-ERR-002
+      tier: 1
+      text: "Provide context in error messages"
+      enforcement: preferred
+      description: >
+        Error messages should include what was attempted, what went wrong,
+        and enough context to debug. Avoid generic messages like "an error
+        occurred."
+
+  testing:
+    - id: STYLE-TEST-001
+      tier: 0
+      text: "Tests must be independent and deterministic"
+      enforcement: required
+      description: >
+        Each test must be runnable in isolation. Tests must not depend
+        on execution order, shared mutable state, or external services
+        (use mocks/stubs). Tests must produce the same result on every run.
+
+    - id: STYLE-TEST-002
+      tier: 1
+      text: "Test names describe the scenario and expected outcome"
+      enforcement: preferred
+      description: >
+        Use descriptive test names that explain what is being tested
+        and what the expected behavior is. Prefer patterns like
+        "should return 404 when user not found" or
+        "test_export_csv_excludes_sensitive_fields".
+
+# ---------------------------------------------------------------------------
+# Language-Specific Rules
+# ---------------------------------------------------------------------------
+#
+# These augment the common rules. If a language rule contradicts a common
+# rule, the language rule takes precedence for that language.
+
+languages:
+
+  python:
+    tier: 2
+    trigger: "*.py"
+    rules:
+      - id: PY-001
+        text: "Follow PEP 8 conventions"
+        enforcement: required
+        description: >
+          Use 4-space indentation, snake_case for functions and variables,
+          PascalCase for classes, UPPER_SNAKE for constants. Respect
+          line length limits (88 chars for Black, 79 for strict PEP 8).
+
+      - id: PY-002
+        text: "Use type hints for function signatures"
+        enforcement: preferred
+        description: >
+          Add type annotations to function parameters and return types.
+          Use typing module for complex types. This improves readability
+          and enables static analysis.
+
+      - id: PY-003
+        text: "Prefer pathlib over os.path for file operations"
+        enforcement: preferred
+        description: >
+          Use pathlib.Path for file and directory operations. It provides
+          a cleaner API and better cross-platform support.
+
+      - id: PY-004
+        text: "Use context managers for resource management"
+        enforcement: required
+        description: >
+          Use 'with' statements for files, database connections, locks,
+          and any resource that needs cleanup. Never leave resources
+          open across function boundaries.
+
+  javascript:
+    tier: 2
+    trigger: "*.js"
+    rules:
+      - id: JS-001
+        text: "Use const by default, let when reassignment is needed"
+        enforcement: required
+        description: >
+          Prefer const for all variable declarations. Use let only when
+          the variable must be reassigned. Never use var.
+
+      - id: JS-002
+        text: "Use async/await over raw Promise chains"
+        enforcement: preferred
+        description: >
+          Prefer async/await for asynchronous code. It is more readable
+          than .then().catch() chains. Use Promise.all for parallel work.
+
+      - id: JS-003
+        text: "Prefer named exports over default exports"
+        enforcement: preferred
+        description: >
+          Named exports improve refactoring safety and IDE support.
+          Use default exports only for React components or where the
+          framework requires it.
+
+  typescript:
+    tier: 2
+    trigger: "*.ts,*.tsx"
+    rules:
+      - id: TS-001
+        text: "Avoid 'any' type; use unknown or specific types"
+        enforcement: required
+        description: >
+          Never use 'any' as a type annotation unless absolutely necessary
+          and documented with a comment explaining why. Prefer 'unknown'
+          for truly dynamic values and narrow with type guards.
+
+      - id: TS-002
+        text: "Define interfaces for public API boundaries"
+        enforcement: required
+        description: >
+          Use interfaces (not type aliases) for objects that cross module
+          boundaries (function parameters, return types, API responses).
+          Type aliases are fine for unions, intersections, and internal types.
+
+      - id: TS-003
+        text: "Use strict TypeScript settings"
+        enforcement: preferred
+        description: >
+          Enable strict mode in tsconfig.json. Do not suppress type errors
+          with @ts-ignore unless documented and justified.
+
+  java:
+    tier: 2
+    trigger: "*.java"
+    rules:
+      - id: JAVA-001
+        text: "Follow standard Java naming conventions"
+        enforcement: required
+        description: >
+          PascalCase for classes and interfaces, camelCase for methods
+          and variables, UPPER_SNAKE_CASE for constants. Package names
+          in lowercase.
+
+      - id: JAVA-002
+        text: "Use try-with-resources for closeable objects"
+        enforcement: required
+        description: >
+          Use try-with-resources (AutoCloseable) for streams, connections,
+          readers, and any resource that needs cleanup.
+
+      - id: JAVA-003
+        text: "Prefer dependency injection over static access"
+        enforcement: preferred
+        description: >
+          Use constructor injection for dependencies. Avoid static method
+          calls for services and repositories. This improves testability.
+
+  go:
+    tier: 2
+    trigger: "*.go"
+    rules:
+      - id: GO-001
+        text: "Follow Go conventions (gofmt, effective Go)"
+        enforcement: required
+        description: >
+          Run gofmt on all code. Follow Effective Go guidelines.
+          Use MixedCaps for exported names, mixedCaps for unexported.
+
+      - id: GO-002
+        text: "Handle every error return"
+        enforcement: required
+        description: >
+          Check every error return value. Do not use _ to discard errors
+          unless the discard is documented with a comment explaining why.
+
+      - id: GO-003
+        text: "Keep interfaces small"
+        enforcement: preferred
+        description: >
+          Prefer small, focused interfaces (1-3 methods). Define interfaces
+          at the consumer side, not the provider side.
+
+# ---------------------------------------------------------------------------
+# Component Rules
+# ---------------------------------------------------------------------------
+#
+# These layer on top of common and language rules. Each component section
+# is loaded only when the plan or generator touches files matching its
+# trigger pattern.
+
+component:
+
+  api:
+    tier: 2
+    trigger: "routes/**, handlers/**, middleware/**"
+    rules:
+      - id: COMP-API-001
+        text: "All API endpoints must validate input before processing"
+        enforcement: required
+        description: >
+          Every endpoint handler must validate request parameters, body,
+          and headers before executing business logic. Use schema validation
+          (e.g., Zod, Joi, Pydantic, Bean Validation) at the handler boundary.
+
+      - id: COMP-API-002
+        text: "API responses must use consistent envelope format"
+        enforcement: preferred
+        description: >
+          Success and error responses should follow a consistent JSON
+          structure (e.g., { data, error, meta }). Do not mix response
+          shapes across endpoints.
+
+  data:
+    tier: 2
+    trigger: "models/**, repositories/**, migrations/**"
+    rules:
+      - id: COMP-DATA-001
+        text: "All database queries must use parameterized statements"
+        enforcement: required
+        description: >
+          Never interpolate user input into SQL or query strings.
+          Always use parameterized queries or an ORM query builder.
+
+      - id: COMP-DATA-002
+        text: "Migrations must be reversible"
+        enforcement: preferred
+        description: >
+          Every migration that modifies schema should include a down/rollback
+          step. Irreversible migrations must be documented and approved.
+
+  ui:
+    tier: 2
+    trigger: "components/**, views/**, pages/**"
+    rules:
+      - id: COMP-UI-001
+        text: "Components must not directly call APIs"
+        enforcement: preferred
+        description: >
+          UI components should receive data through props, context, or
+          state management. API calls belong in service layers, hooks,
+          or action creators -- not in render functions.
+
+      - id: COMP-UI-002
+        text: "Avoid inline styles; use the project's styling approach"
+        enforcement: preferred
+        description: >
+          Follow the project's established CSS strategy (CSS modules,
+          styled-components, Tailwind, etc.). Inline styles are acceptable
+          only for truly dynamic values computed at render time.
+
+  # -------------------------------------------------------------------------
+  # Domain / subsystem component rules (template)
+  # -------------------------------------------------------------------------
+  #
+  # Use these blocks to encode *design-spec constraints* for complex subsystems
+  # (persistence, telemetry/metrics, upgrade compatibility, background scanners,
+  # state machines, etc.). These rules are tier-2 and MUST be lazy-loaded only
+  # when files matching the trigger are touched.
+  #
+  # Convention:
+  #   - Create one component block per subsystem under `component:`.
+  #   - Name it `domain_<name>` (e.g. domain_chunk_metrics, domain_dt, domain_gc).
+  #   - Set `trigger` to real repo paths (comma-separated globs).
+  #   - Write rules that reflect invariants from the approved design/spec.
+  #
+  # Example (generic):
+  domain_example:
+    tier: 2
+    trigger: "subsystem/**, persistence/**"
+    rules:
+      - id: COMP-DOMAIN-001
+        text: "Subsystem invariants must be explicit and testable"
+        enforcement: required
+        description: >
+          When changing subsystem code, ensure design invariants are explicit
+          in contracts.md and reflected in tests (e.g., reconciliation semantics,
+          readiness definitions, schema evolution rules). Avoid implicit assumptions.
+
+      - id: COMP-DOMAIN-002
+        text: "Persisted state changes must be versioned and upgrade-safe"
+        enforcement: required
+        description: >
+          Any change to persisted state must define versioning/backward-compat
+          behavior and an upgrade path. Include downgrade/rollback strategy if applicable.
+
+      - id: COMP-DOMAIN-003
+        text: "Telemetry/metrics changes must control cardinality and cost"
+        enforcement: preferred
+        description: >
+          When adding metrics, document tag dimensions and cardinality impact.
+          Prefer aggregated counters and bounded dimensions; avoid unbounded labels.
+
+  # Example (telemetry-focused, still generic):
+  domain_telemetry:
+    tier: 2
+    trigger: "telemetry/**, metrics/**, observability/**, dashboards/**, alerts/**"
+    rules:
+      - id: COMP-TELEM-001
+        text: "Telemetry schemas must be explicit (tags, fields, units)"
+        enforcement: required
+        description: >
+          For any emitted metric/event, document the schema: measurement/event name,
+          tag dimensions, field names, units, and update frequency. Contracts must
+          specify expected values and error behavior (e.g., missing tags).
+
+      - id: COMP-TELEM-002
+        text: "Tag dimensions must be bounded to control cardinality"
+        enforcement: required
+        description: >
+          Do not introduce unbounded tag/label values (e.g., chunkId, requestId,
+          timestamps, user input). Prefer bounded enums or coarse buckets. If a
+          high-cardinality dimension is required, aggregate before export.
+
+      - id: COMP-TELEM-003
+        text: "Telemetry changes must include cost and retention considerations"
+        enforcement: preferred
+        description: >
+          For new metrics, include a brief cost note: expected series count,
+          storage growth, and retention/rollup assumptions. Prefer pre-aggregated
+          counters over per-entity metrics unless explicitly approved.
